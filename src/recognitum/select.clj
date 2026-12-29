@@ -43,7 +43,8 @@
 (def pure "Selects every check that reads no source." {::op :pure})
 
 (defn fetching
-  "Selects the checks that read `source`: a var, or what a var holds when the selection is used.
+  "Selects the checks that read `source`: a var, or what a var holds when the selection is used,
+  through any vars between them.
   Where a check's body names its source by a plain symbol, what the var held when the check was
   defined selects it too."
   [source]
@@ -84,17 +85,37 @@
         :else []))
 
 (defn- held
-  "What each var among the sources of the checks of `type` holds now, by var."
+  "What each var that a check of `type` names as a source holds now, by var, and what each var held
+  by one of those holds."
   [type]
-  (into {} (comp (mapcat :sources) (filter var?) (distinct) (map (juxt identity deref))) (:checks type)))
+  (loop [held {}, vars (filter var? (mapcat :sources (:checks type)))]
+    (if-let [[v & more] (seq vars)]
+      (if (contains? held v)
+        (recur held more)
+        (let [x @v]
+          (recur (assoc held v x) (cond->> more (var? x) (cons x)))))
+      held)))
+
+(defn- leads-to?
+  "Whether the var `v` is `source`, or holds it by `held`, through any vars between them."
+  [held v source]
+  (loop [x v, seen #{}]
+    (or (= source x)
+        (and (var? x)
+             (not (contains? seen x))
+             (recur (held x) (conj seen x))))))
 
 (defn- fetching-ids
-  "The ids of the checks of `type` that read `source`: those with a source equal to it, or with a
-  var that holds it by `held`, as [[held]] returns it."
+  "The ids of the checks of `type` that read `source`: those with a constant or a captured value
+  equal to it, or with a var that [[leads-to?]] it by `held`, as [[held]] returns it."
   [type held source]
-  (set (for [c (:checks type)
-             :when (some #(or (= source %) (and (var? %) (= source (held %)))) (:sources c))]
-         (:id c))))
+  (let [reads? (fn [s]
+                 (cond (var? s) (leads-to? held s source)
+                       ;; a captured value is only compared: a var in it may be one that the check no
+                       ;; longer reads
+                       (map? s) (= source (::captured s))
+                       :else    (= source s)))]
+    (set (for [c (:checks type) :when (some reads? (:sources c))] (:id c)))))
 
 (defn settled
   "`sel` with each [[fetching]] in it held to the checks that it selects in `type` now, so that

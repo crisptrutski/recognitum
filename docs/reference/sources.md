@@ -133,9 +133,15 @@ body reads `on-shelf` or `#'on-shelf`. To keep a selection, as in a context, nam
 selection that holds a function selects the check while the var holds that function, or where the
 body reads `on-shelf` and the var held it when the check was defined.
 
-The var must be the one that the body names. Where `app/on-shelf` is defined as
-`(def on-shelf impl/on-shelf)` and a body reads `app/on-shelf`, `(rec/fetching #'app/on-shelf)`
-selects the check and `(rec/fetching #'impl/on-shelf)` does not.
+The var must be the one that the body names, or one that it leads to:
+
+- Where `app/on-shelf` is defined as `(def on-shelf impl/on-shelf)`, it holds a function. For a body
+  that reads `app/on-shelf`, `(rec/fetching #'app/on-shelf)` selects the check and
+  `(rec/fetching #'impl/on-shelf)` does not.
+- Where it is defined as `(def on-shelf #'impl/on-shelf)`, it holds a var. Then
+  `(rec/fetching #'impl/on-shelf)` selects the check too, and so does the function that
+  `impl/on-shelf` holds. Once `app/on-shelf` is defined again, what it leads to then selects the
+  check, and that function no longer does.
 
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
 not selected by `rec/fetching`, so a recheck by that source leaves it out unless a selected check

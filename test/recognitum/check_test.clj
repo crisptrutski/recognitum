@@ -355,6 +355,46 @@
       (with-redefs [allowed refuse-all]
         (is (= ids (failed (rec/recheck by-name sel))))))))
 
+(defn primary [ks] (zipmap ks (repeat true)))
+(defn backup [ks] (zipmap ks (repeat true)))
+(def active #'primary)
+
+(rec/defchecks admitted [who]
+  rec/checks
+  (who-admitted [] (rec/fetch active who)))
+
+(rec/defproven Through [id]
+  admitted
+  (who [] id)
+  rec/checks
+  (by-name [] (rec/fetch active id))
+  (by-var [] (rec/fetch #'active id)))
+
+(deftest a-source-var-that-holds-a-var-is-followed-to-what-it-leads-to-now
+  (let [v (->Through 1)
+        ids #{::who-admitted ::by-name ::by-var}
+        selected #(rec/checks-of (rec/fetching %) Through)]
+    (doseq [source [#'active #'primary primary]]
+      (is (= ids (selected source))))
+    (is (= #{} (selected backup)))
+    (testing "a recheck by the function finds that it now refuses"
+      (with-redefs [primary refuse-all]
+        (is (= ids (failed (rec/recheck v (rec/fetching primary)))))))
+    (testing "once the var holds another var"
+      (with-redefs [active #'backup, backup refuse-all]
+        (is (= ids (failed (rec/recheck v (rec/fetching backup)))))
+        (is (= #{} (selected primary)))
+        (is (= ids (failed (rec/recheck v (rec/except rec/every (rec/fetching primary))))))
+        (is (= #{::who-admitted ::by-name} (selected #'primary))
+            "the var held when a check was defined selects the check that names its source by a symbol")))))
+
+(def ^:private round-again nil)
+
+(deftest a-source-var-that-leads-back-to-itself-is-followed-once
+  (with-redefs [active #'round-again, round-again #'active]
+    (is (= #{::who-admitted ::by-name ::by-var} (rec/checks-of (rec/fetching #'round-again) Through)))
+    (is (= #{} (rec/checks-of (rec/fetching backup) Through)))))
+
 (deftest the-missing-fields-of-a-check-by-source-follow-the-source-s-var
   (let [other (fn [ks] (zipmap ks (repeat true)))]
     (doseq [sel [(rec/fetching other) (rec/union (rec/fetching other))]
