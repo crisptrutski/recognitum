@@ -123,7 +123,8 @@
         datas (mapv entries field-maps)
         engine (:engine type)
         jobs (mapv (fn [d] [engine d assumed]) datas)
-        o (not-empty overrides)
+        ;; a Java map would find an override with `.equals`, a Clojure map finds it with `=`
+        o (not-empty (if (map? overrides) overrides (into {} overrides)))
         results (cond (and (nil? o) (nil? *overrides*)) ((:run-all type) jobs)
                       (nil? o) (binding [*overrides* nil] ((:run-all type) jobs))
                       :else (mapv named-sources (binding [*overrides* o] ((:run-all type) jobs))))

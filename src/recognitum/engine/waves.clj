@@ -153,21 +153,21 @@
       (let [a (.getOrDefault answers (key-of (.-ks p)) none)]
         (if (instance? Throwable a) (fail a) a))
       (let [ks (.-ks p)
-            n (count ks)]
-        ;; the keys are distinct, so they make a map as they stand
-        (let [kvs (object-array (* 2 n))]
-          (loop [i 0, failed nil]
-            (if (< i n)
-              (let [x (nth ks i)
-                    a (.getOrDefault answers (key-of x) none)]
-                (if (identical? a none)
-                  none
-                  (do (aset kvs (* 2 i) x)
-                      (aset kvs (inc (* 2 i)) a)
-                      (recur (inc i) (or failed (when (instance? Throwable a) a))))))
-              (cond failed   (fail failed)
-                    (<= n 8) (clojure.lang.PersistentArrayMap. kvs)
-                    :else    (clojure.lang.PersistentHashMap/create kvs)))))))))
+            n (count ks)
+            ;; the keys are distinct, so they make a map as they stand
+            kvs (object-array (* 2 n))]
+        (loop [i 0, failed nil]
+          (if (< i n)
+            (let [x (nth ks i)
+                  a (.getOrDefault answers (key-of x) none)]
+              (if (identical? a none)
+                none
+                (do (aset kvs (* 2 i) x)
+                    (aset kvs (inc (* 2 i)) a)
+                    (recur (inc i) (or failed (when (instance? Throwable a) a))))))
+            (cond failed   (fail failed)
+                  (<= n 8) (clojure.lang.PersistentArrayMap. kvs)
+                  :else    (clojure.lang.PersistentHashMap/create kvs))))))))
 
 (def ^:private pending
   "What a source's answers hold for a key from when a wave adds it to the source's call until
