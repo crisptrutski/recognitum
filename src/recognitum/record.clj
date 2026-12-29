@@ -86,6 +86,8 @@
   [to-run {:keys [failed blocked]}]
   (reduce disj (set/difference to-run blocked) (keys failed)))
 
+(def ^:private absent-input (Object.))
+
 (defn bound-check
   "The compiled check that runs `run`, a bundle's compiled check, in a type. `inputs` maps each
   input key that `run` reads to its input clause, a function of the value. The check calls
@@ -97,8 +99,8 @@
     (run (reduce-kv (fn [m k f]
                       (let [x (try (f value)
                                    (catch clojure.lang.ExceptionInfo e
-                                     (if (contains? (ex-data e) :recognitum.checks/absent) ::absent (throw e))))]
-                        (if (= ::absent x) m (assoc m k x))))
+                                     (if (contains? (ex-data e) :recognitum.checks/absent) absent-input (throw e))))]
+                        (if (identical? absent-input x) m (assoc m k x))))
                     {} inputs))))
 
 (defn- present-only
