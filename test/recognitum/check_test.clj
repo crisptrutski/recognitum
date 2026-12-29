@@ -355,6 +355,15 @@
       (with-redefs [allowed refuse-all]
         (is (= ids (failed (rec/recheck by-name sel))))))))
 
+(deftest the-missing-fields-of-a-check-by-source-follow-the-source-s-var
+  (let [other (fn [ks] (zipmap ks (repeat true)))]
+    (doseq [sel [(rec/fetching other) (rec/union (rec/fetching other))]
+            :let [missing #(:missing (rec/check (rec/draft ByName) sel))]]
+      (is (nil? (missing)))
+      (with-redefs [allowed other]
+        (is (= #{::id} (missing))))
+      (is (nil? (missing))))))
+
 (rec/defproven-in Entry [id]
   rec/checks
   (may-enter [] (rec/fetch allowed id)))

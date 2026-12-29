@@ -323,8 +323,9 @@
 
 (defn fetching
   "Selects the checks that read `source`: a var that their bodies name, or what such a var holds
-  when the selection is used or held when the type was defined. A body that reads its source by a
-  local or another expression names no var, and is not selected."
+  when the selection is used. Where a body names its source by a plain symbol, what the var held
+  when the check was defined selects it too. A body that reads its source by a local or another
+  expression names no var, and is not selected."
   [source]
   (select/fetching source))
 

@@ -462,7 +462,7 @@
 (defn- global-sources
   "The forms by which a type records the source form `src`: a constant or a `(var x)` form as it
   stands, or, for a symbol that names a var, both the var and the symbol, which evaluates to what
-  the var holds when the type is defined. Nil for any other source."
+  the var holds when the check is defined. Nil for any other source."
   [ctx src]
   (cond (or (keyword? src) (string? src) (number? src)) [src]
         (and (symbol? src) (var? (resolve-in ctx src))) [(list 'var src) src]

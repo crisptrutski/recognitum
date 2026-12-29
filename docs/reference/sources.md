@@ -131,7 +131,7 @@ that read no source:
 body reads `on-shelf` or `#'on-shelf`. To keep a selection, as in a context, name the var:
 `(rec/fetching #'on-shelf)` selects the check however often `on-shelf` is defined again. A
 selection that holds a function selects the check while the var holds that function, or where the
-body reads `on-shelf` and the var held it when the type was defined.
+body reads `on-shelf` and the var held it when the check was defined.
 
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
 not selected by `rec/fetching`, so a recheck by that source does not run it. Select it by its id

@@ -43,8 +43,9 @@
 (def pure "Selects every check that reads no source." {::op :pure})
 
 (defn fetching
-  "Selects the checks that read `source`: a var, or what a var holds when the selection is used or
-  held when the type was defined."
+  "Selects the checks that read `source`: a var, or what a var holds when the selection is used.
+  Where a check's body names its source by a plain symbol, what the var held when the check was
+  defined selects it too."
   [source]
   {::op :fetching :source source})
 
