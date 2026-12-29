@@ -44,9 +44,8 @@
 
 (defn fetching
   "Selects the checks that read `source`: a var, or what a var holds when the selection is used,
-  through any vars between them.
-  Where a check's body names its source by a plain symbol, what the var held when the check was
-  defined selects it too."
+  through any vars between them. Where a check's body names its source by a plain symbol, what the
+  var held when the check was defined selects it too."
   [source]
   {::op :fetching :source source})
 

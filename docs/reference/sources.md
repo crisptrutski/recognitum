@@ -141,7 +141,8 @@ The var must be the one that the body names, or one that it leads to:
 - Where it is defined as `(def on-shelf #'impl/on-shelf)`, it holds a var. Then
   `(rec/fetching #'impl/on-shelf)` selects the check too, and so does the function that
   `impl/on-shelf` holds. Once `app/on-shelf` is defined again, what it leads to then selects the
-  check, and that function no longer does.
+  check, and that function no longer does. The var `#'impl/on-shelf` still does where the body reads
+  `app/on-shelf`, which held it when the check was defined.
 
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
 not selected by `rec/fetching`, so a recheck by that source leaves it out unless a selected check
