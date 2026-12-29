@@ -106,6 +106,29 @@
 ;; holds its failure data.
 (deftype Slot [^Engine engine ^Plan plan value ^objects state ^ints remaining ^objects failures])
 
+;; A key of a source that `.equals` and `=` may compare differently, as `answers` holds it. HashMap
+;; compares keys with `.equals`, by which records of two types with equal fields are one key; a Key
+;; compares them with `=`.
+(deftype Key [k ^int h]
+  Object
+  (hashCode [_] h)
+  (equals [_ o]
+    (and (instance? Key o)
+         (let [k' (.-k ^Key o)]
+           ;; NaN is not `=` to itself, and a primitive vector boxes it anew at each read
+           (or (= k k') (and (number? k) (.equals ^Object k k')))))))
+
+(defn- key-of
+  "What `answers` holds for the key `k`: two keys get `.equals` objects where a Clojure map takes
+  them for one key. The common kinds of key need no Key, since `.equals` agrees with `=` among
+  them and each is `=` to no key of another kind. An integer that fits a long stands as that Long."
+  [k]
+  (cond
+    (or (instance? Long k) (instance? String k) (instance? clojure.lang.Keyword k)
+        (instance? java.util.UUID k)) k
+    (and (integer? k) (<= Long/MIN_VALUE k Long/MAX_VALUE)) (Long/valueOf (long k))
+    :else (Key. k (hash k))))
+
 (deftype Source [src ^HashMap answers ^ArrayList wave])
 
 (deftype Waiting [^Slot slot ^long c ^Park park ^Source source])
@@ -116,20 +139,18 @@
   [^HashMap answers ^Park p]
   (letfn [(fail [a] (Failure. (.-src p) a))]
     (if (.-one? p)
-      (let [x (.-ks p)]
-        (if (.containsKey answers x)
-          (let [a (.get answers x)] (if (instance? Throwable a) (fail a) a))
-          none))
+      (let [a (.getOrDefault answers (key-of (.-ks p)) none)]
+        (if (instance? Throwable a) (fail a) a))
       (let [ks (.-ks p)
             n (count ks)]
-        (if-not (loop [i 0] (or (== i n) (and (.containsKey answers (nth ks i)) (recur (inc i)))))
+        (if-not (loop [i 0] (or (== i n) (and (.containsKey answers (key-of (nth ks i))) (recur (inc i)))))
           none
           ;; the keys are distinct, so they make a map as they stand
           (let [kvs (object-array (* 2 n))]
             (loop [i 0, failed nil]
               (if (< i n)
                 (let [x (nth ks i)
-                      a (.get answers x)]
+                      a (.get answers (key-of x))]
                   (aset kvs (* 2 i) x)
                   (aset kvs (inc (* 2 i)) a)
                   (recur (inc i) (or failed (when (instance? Throwable a) a))))
@@ -155,10 +176,11 @@
             ^HashMap answers (.-answers s)
             ^ArrayList wave (.-wave s)]
         (letfn [(want [x]
-                  (when-not (.containsKey answers x)
-                    (.put answers x pending)
-                    (when (.isEmpty wave) (.add called s))
-                    (.add wave x)))]
+                  (let [k (key-of x)]
+                    (when-not (.containsKey answers k)
+                      (.put answers k pending)
+                      (when (.isEmpty wave) (.add called s))
+                      (.add wave x))))]
           (if (.-one? p)
             (want (.-ks p))
             (let [ks (.-ks p)] (dotimes [j (count ks)] (want (nth ks j))))))))
@@ -176,7 +198,7 @@
                        e))]
         (dotimes [j (count ks)]
           (let [x (nth ks j)]
-            (.put answers x (if (instance? Throwable ans) ans (get ans x)))))))))
+            (.put answers (key-of x) (if (instance? Throwable ans) ans (get ans x)))))))))
 
 (defn- plan-for
   "The plan of `e` for an item's `assumed`, a collection of ids."

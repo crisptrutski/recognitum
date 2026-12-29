@@ -239,3 +239,39 @@
                         (try ((runner/runner eng [id]) {:k 1} nil) nil
                              (catch clojure.lang.ExceptionInfo x x))))
           (str id ": the same signal thrown there passes through")))))
+
+;;; ------------------------------------------------------------- keys of a source
+
+(defrecord User [id])
+(defrecord Group [id])
+
+(defn user-src [ks] (swap! calls conj ks) (into {} (map (fn [k] [k (instance? User k)])) ks))
+
+(deftest records-of-two-types-with-equal-fields-are-two-keys
+  (let [user (->User 1)
+        group (->Group 1)]
+    (reset! calls [])
+    (is (= [{:failed {:group false} :blocked #{}}]
+           (run1 {:user  {:after #{} :body '(&fetch user-src (&field :user))}
+                  :group {:after #{} :body '(&fetch user-src (&field :group))}}
+                 [{:user user :group group}])))
+    (is (= [#{user group}] (map set @calls)) "one call, with both keys")
+    (is (= [{:failed {} :blocked #{}} {:failed {:k false} :blocked #{}}]
+           (run1 {:k {:after #{} :body '(&fetch user-src (&field :k))}} [{:k user} {:k group}]))
+        "in two values of one run")
+    (is (= [{:failed {:ks {user true, group false}} :blocked #{}}]
+           (run1 {:ks {:after #{} :body '(&fetch-each user-src (&field :ks))}} [{:ks [user group]}]))
+        "in one fetch-each")))
+
+(deftest numbers-that-are-equal-are-one-key
+  (reset! calls [])
+  (is (= (repeat 4 {:failed {} :blocked #{}})
+         (run1 {:k {:after #{} :body '(= 1 (&fetch same-src (&field :k)))}} [{:k 1} {:k (int 1)} {:k 1N} {:k (biginteger 1)}])))
+  (is (= [[1]] @calls)))
+
+(deftest a-key-that-is-not-equal-to-itself-is-answered
+  (doseq [ks [[##NaN] (vector-of :double ##NaN)]]
+    (reset! calls [])
+    (is (= [{:failed {} :blocked #{}}]
+           (run1 {:ks {:after #{} :body '(= 1 (count (&fetch-each same-src (&field :ks))))}} [{:ks ks}])))
+    (is (= 1 (count @calls)))))
