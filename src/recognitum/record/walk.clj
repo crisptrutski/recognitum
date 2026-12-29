@@ -129,7 +129,8 @@
 
 (defn- seal-level
   "Seals each of `ds`, drafts and values, as [[seal]] would: a draft against every check, and
-  a value of an unsealed type against `sel`. The checks of every element run together, in
+  a value of an unsealed type against `sel`, which `(sel-in type)` gives settled in its type.
+  The checks of every element run together, in
   one run of the engine. Returns `[sealed nil]`, or `[nil ex-data]` of a refusal, for each
   element, in order. These are refused before any check runs:
 
@@ -138,7 +139,7 @@
   - a value of an unsealed type in which `sel`, other than every, selects nothing, with
     `:recognitum/selects-nothing`;
   - a draft that [[seal]] refuses before running a check, as [[seal]] refuses it."
-  [ds sel]
+  [ds sel sel-in]
   (let [;; each type, to a predicate of its declared keys, or false where it is not current:
         ;; asked once per type
         per-type (java.util.IdentityHashMap.)
@@ -151,10 +152,6 @@
         ;; declare; a value of a displaced definition), `:nothing` where `sel` selects nothing
         ;; in its type, else false. A value of an unsealed type holds no undeclared key.
         by-every (= select/every sel)
-        ;; `sel` as each unsealed type settles it, once for the whole level
-        by-type (java.util.IdentityHashMap.)
-        sel-in (fn [t] (or (.get by-type t)
-                           (let [s (select/settled t sel)] (.put by-type t s) s)))
         refused (mapv (fn [d] (let [t (type-of d)
                                     declared? (when t (declared?* t))]
                                 (cond (draft? d) (not (and declared? (all-declared? declared? (.-data ^Draft d))))
@@ -193,7 +190,11 @@
         ;; those fields. A node given at two places is checked at each, alike.
         done (java.util.IdentityHashMap.)
         out (fn [x] (if-let [[checked v] (.get done x)] (or v checked) x))
-        failures (java.util.ArrayList.)]
+        failures (java.util.ArrayList.)
+        ;; `sel` as each unsealed type settles it, once for every level of the walk
+        by-type (java.util.IdentityHashMap.)
+        sel-in (fn [t] (or (.get by-type t)
+                           (let [s (select/settled t sel)] (.put by-type t s) s)))]
     (doseq [[_ level] (sort-by key (group-by #(nth % 2) found))]
       (let [;; a value of a displaced definition refuses writes: it is checked, and given back,
             ;; as it is
@@ -201,7 +202,7 @@
                           (if (or (draft? d) (current? (type-of d))) e [at d n []]))
                         level)
             ds (mapv (fn [[_ d _ fields]] (reduce (fn [x k] (assoc x k (rebuild (get d k) out))) d fields)) level)
-            sealed (seal-level ds sel)]
+            sealed (seal-level ds sel sel-in)]
         (dotimes [i (count ds)]
           (let [[at d _ fields] (level i)
                 [v failure] (sealed i)]

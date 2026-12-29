@@ -209,7 +209,8 @@
   asks the presence of none of its required fields. `every` selects nothing only in a type
   with no check and no required field."
   [sel x]
-  (nothing? (type-of! x) sel))
+  (let [type (type-of! x)]
+    (nothing? type (select/settled type sel))))
 
 (defn proves?
   "Whether `x` holds every required field and passes every check that `sel` names in its
@@ -260,4 +261,5 @@
 (defn checks-of
   "The ids of the checks `sel` names in the type of `x`: a value, a draft or a type's class."
   [sel x]
-  (select/select (type-of! x) sel))
+  (let [type (type-of! x)]
+    (select/select type (select/settled type sel))))

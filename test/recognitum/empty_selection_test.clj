@@ -452,3 +452,39 @@
                    #(first (rec/check-all [(rec/draft Pass)] sel))
                    #(rec/probe Pass {} sel)]]
         (is (= #{::who} (:missing (during run))))))))
+
+(rec/defproven-in Tour [who]
+  rec/checks
+  (may-enter [] (rec/fetch door who))
+  (may-leave [] (rec/fetch door who)))
+
+(deftest a-selection-by-source-reads-the-source-s-var-once-for-all-checks-test
+  (let [own door
+        held (Object.)
+        ;; equal to `held`, and `door` is defined again as soon as the two are compared
+        source (reify Object
+                 (hashCode [_] 1)
+                 (equals [_ o] (and (identical? held o) (do (alter-var-root #'door (constantly own)) true))))]
+    (doseq [sel [(rec/fetching source) (rec/union (rec/fetching source) (rec/fetching source))]]
+      (is (= #{::may-enter ::may-leave}
+             (with-redefs [door held] (rec/checks-of sel Tour)))))))
+
+(def ^:private door-again (atom nil))
+
+(rec/defproven-in Party [who guest]
+  rec/checks
+  (closes-the-door [] (do (when-let [again @door-again] (alter-var-root #'door (constantly again)))
+                          (some? who)))
+  (may-party [] (rec/fetch door who)))
+
+(deftest a-seal-all-by-source-selects-once-for-every-level-of-its-walk-test
+  (let [own door
+        other (fn [ks] (zipmap ks (repeat true)))
+        sel (rec/union rec/pure (rec/fetching other))
+        outer (try (with-redefs [door other]
+                     (reset! door-again own)
+                     (rec/seal-all (->Party 1 (->Party 2 nil)) sel))
+                   (finally (reset! door-again nil)))]
+    (is (= #{::closes-the-door ::may-party}
+           (rec/proven-checks (::guest outer))
+           (rec/proven-checks outer)))))
