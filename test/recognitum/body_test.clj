@@ -646,3 +646,13 @@
     (is (rec/sealed? (owned (->Account 1))))
     (is (= #{::owner} (set (keys (:failed (err #(owned {:id 1}))))))
         "a map with the record's entries is not the record")))
+
+(deftest a-record-literal-in-an-input-clause-is-the-record
+  (binding [*ns* (the-ns 'recognitum.body-test)]
+    (eval '(rec/defchecks owning [is-owner] rec/checks (owns [] is-owner)))
+    (eval (read-string "(rec/defproven Claimed [owner]
+                          owning
+                          (is-owner [] (= owner #recognitum.body_test.Account{:id 1})))")))
+  (let [claimed (ns-resolve 'recognitum.body-test '->Claimed)]
+    (is (rec/sealed? (claimed (->Account 1))))
+    (is (= #{::owns} (set (keys (:failed (err #(claimed {:id 1})))))))))
