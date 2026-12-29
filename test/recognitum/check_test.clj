@@ -331,22 +331,29 @@
   rec/checks
   (may-var [] (rec/fetch #'allowed id)))
 
-(deftest fetching-selects-by-what-the-source-s-var-holds-now
+(def ^:private refuse-all (fn [ks] (zipmap ks (repeat false))))
+
+(defn- failed [report] (set (keys (:failed report))))
+
+(deftest fetching-selects-by-the-source-s-var-or-what-it-holds-now
   (let [by-name (->ByName 1)
         by-var (->ByVar 1)
-        before allowed
-        ids #{::may ::who-allowed}
-        failed #(set (keys (:failed %)))]
+        ids #{::may ::who-allowed}]
     (doseq [source [allowed #'allowed]]
       (is (= ids (rec/checks-of (rec/fetching source) ByName)))
       (is (= #{::may-var} (rec/checks-of (rec/fetching source) ByVar)))
       (is (true? (rec/recheck by-name (rec/fetching source)))))
-    (with-redefs [allowed (fn [ks] (zipmap ks (repeat false)))]
+    (with-redefs [allowed refuse-all]
       (doseq [source [allowed #'allowed]]
         (is (= ids (failed (rec/recheck by-name (rec/fetching source)))))
-        (is (= #{::may-var} (failed (rec/recheck by-var (rec/fetching source))))))
-      (testing "by a selection kept from before"
-        (is (= ids (failed (rec/recheck by-name (rec/fetching before)))))))))
+        (is (= #{::may-var} (failed (rec/recheck by-var (rec/fetching source)))))))))
+
+(deftest a-kept-selection-by-source-still-selects-once-the-source-is-defined-again
+  (let [by-name (->ByName 1)
+        ids #{::may ::who-allowed}]
+    (doseq [sel [(rec/fetching allowed) (rec/fetching #'allowed)]]
+      (with-redefs [allowed refuse-all]
+        (is (= ids (failed (rec/recheck by-name sel))))))))
 
 (rec/defproven-in Entry [id]
   rec/checks

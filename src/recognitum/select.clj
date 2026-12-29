@@ -63,23 +63,25 @@
   [& xs]
   {::op :union :xs (vec xs)})
 
+(defn- parts
+  "The selections that `sel`, an [[except]] or a [[union]], combines. Nil for any other."
+  [sel]
+  (case (when (map? sel) (::op sel))
+    :except (cons (:s sel) (:xs sel))
+    :union  (:xs sel)
+    nil))
+
 (defn keywords
   "Every keyword in selection `sel`, inside `except` and `union` too."
   [sel]
-  (cond (keyword? sel) [sel]
-        (#{:except :union} (when (map? sel) (::op sel)))
-        (mapcat keywords (cond->> (:xs sel) (= :except (::op sel)) (cons (:s sel))))
-        :else []))
+  (if (keyword? sel) [sel] (mapcat keywords (parts sel))))
 
 (defn by-source?
   "Whether `sel` is or holds a [[fetching]], so that what it selects in a type can change when a
   var does."
   [sel]
-  (case (when (map? sel) (::op sel))
-    :fetching true
-    :except (boolean (some by-source? (cons (:s sel) (:xs sel))))
-    :union (boolean (some by-source? (:xs sel)))
-    false))
+  (or (and (map? sel) (= :fetching (::op sel)))
+      (boolean (some by-source? (parts sel)))))
 
 (defn- source?
   "Whether `source`, as a caller gives it, is `declared`, one of a check's `:sources`: equal to
