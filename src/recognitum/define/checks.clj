@@ -134,11 +134,16 @@
                  :else nil)
         wait-ids (own-wait-ids cctx own-names key-of tname bound name waits)
         {:keys [form reads sources fetches?]} (body/analyze (assoc cctx :clause (str "check " name)) body)
-        gate (when target (gate-of (:bundle target)))]
+        gate (when target (gate-of (:bundle target)))
+        shape-of (when (and (simple-symbol? name) (fsyms name)) (key-of name))]
     {:id (if target (:id target) (key-of name)) :doc doc
      :concerns (into concerns (:concerns target)) :waits wait-ids :override-of (:bundle target) :gate gate
-     :shape-of (when (and (simple-symbol? name) (fsyms name)) (key-of name))
-     :reads (cond-> (set (map key-of reads)) gate (conj gate))
+     :shape-of shape-of
+     ;; the shape check of an optional field runs only where the field is present, so it reads
+     ;; the field whether or not its body does
+     :reads (cond-> (set (map key-of reads))
+              gate (conj gate)
+              (and shape-of (not (contains? (:required fctx) name))) (conj shape-of))
      :sources sources :fetches? fetches?
      :run (compile-body (sourced-reads form))}))
 

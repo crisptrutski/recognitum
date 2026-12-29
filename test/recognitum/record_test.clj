@@ -767,3 +767,25 @@
       (is (= (str "recognitum.record_test.moved.R's constructor takes a key only recognitum holds:"
                   " make a value with recognitum.record-test.moved/map->R or recognitum.record-test.moved/->R")
              (constructor-says moved))))))
+
+;;; An optional field whose shape check does not mention the field.
+
+(rec/defproven Discounted [member? ^:optional discount]
+  rec/checks
+  (member? [] (boolean? member?))
+  (discount [] (true? member?)))
+
+(deftest a-write-that-adds-an-optional-field-runs-its-shape-check
+  (let [order (map->Discounted {::member? false})
+        refused #{::discount}
+        failed (fn [f] (set (keys (:failed (err f)))))]
+    (is (= refused (failed #(map->Discounted {::member? false ::discount 10}))))
+    (is (= refused (failed #(assoc order ::discount 10))))
+    (is (= refused (failed #(merge order {::discount 10}))))
+    (is (= refused (failed #(persistent! (assoc! (transient order) ::discount 10)))))
+    (is (rec/sealed? (assoc (map->Discounted {::member? true}) ::discount 10)))
+    (testing "in a draft that passed its checks without the field"
+      (let [draft (assoc (rec/draft Discounted) ::member? false)]
+        (is (true? (rec/check draft rec/every)))
+        (is (= refused (failed #(rec/seal (assoc draft ::discount 10)))))))
+    (is (= #{::discount} (rec/checks-of (rec/reading ::discount) Discounted)))))
