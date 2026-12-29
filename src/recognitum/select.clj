@@ -43,7 +43,7 @@
 (def pure "Selects every check that reads no source." {::op :pure})
 
 (defn fetching
-  "Selects the checks that read `source`."
+  "Selects the checks that read `source`, a var or what a var holds when the selection is used."
   [source]
   {::op :fetching :source source})
 
@@ -69,6 +69,23 @@
         (#{:except :union} (when (map? sel) (::op sel)))
         (mapcat keywords (cond->> (:xs sel) (= :except (::op sel)) (cons (:s sel))))
         :else []))
+
+(defn by-source?
+  "Whether `sel` is or holds a [[fetching]], so that what it selects in a type can change when a
+  var does."
+  [sel]
+  (case (when (map? sel) (::op sel))
+    :fetching true
+    :except (boolean (some by-source? (cons (:s sel) (:xs sel))))
+    :union (boolean (some by-source? (:xs sel)))
+    false))
+
+(defn- source?
+  "Whether `source`, as a caller gives it, is `declared`, one of a check's `:sources`: equal to
+  it or, where `declared` is a var, to what the var holds now."
+  [source declared]
+  (or (= source declared)
+      (and (var? declared) (= source @declared))))
 
 (defn select
   "The ids of the checks of `type` that `sel` selects, without the checks that they wait on
@@ -100,7 +117,7 @@
         :every    ids
         :shape    (set (keep #(when (:shape-of %) (:id %)) checks))
         :pure     (set (for [c checks :when (not (:fetches? c))] (:id c)))
-        :fetching (set (for [c checks :when (some #(= (:source sel) %) (:sources c))] (:id c)))
+        :fetching (set (for [c checks :when (some #(source? (:source sel) %) (:sources c))] (:id c)))
         :reading  (set (for [c checks :when (contains? (:reads c) (:key sel))] (:id c)))
         :except   (set/difference (select type (:s sel)) (set (mapcat #(select type %) (:xs sel))))
         :union    (set (mapcat #(select type %) (:xs sel)))

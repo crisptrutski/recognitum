@@ -39,10 +39,13 @@
           (select/closure type (remove vector? s)))))
 
 (defn asked
-  "[[asked*]] as a vector, kept per type and selection while the type's cache has room."
+  "[[asked*]] as a vector, kept per type and selection while the type's cache has room. A
+  selection by source is not kept, since what it selects follows the source's var."
   [type sel]
-  (if (= select/every sel)
-    (:recognitum.record/required-v type)
+  (cond
+    (= select/every sel) (:recognitum.record/required-v type)
+    (select/by-source? sel) (vec (sort-by str (asked* type sel)))
+    :else
     (let [^java.util.concurrent.ConcurrentHashMap kept (:recognitum.record/asked type)]
       (or (.get kept sel)
           (let [a (vec (sort-by str (asked* type sel)))]
@@ -51,15 +54,18 @@
 
 (defn nothing?
   "Whether `sel` selects no check of `type` and asks the presence of none of its required
-  fields, kept per type and selection while the type's cache has room."
+  fields, kept per type and selection while the type's cache has room. A selection by source is
+  not kept, since what it selects follows the source's var."
   [type sel]
-  (let [^java.util.concurrent.ConcurrentHashMap kept (:recognitum.record/nothing type)
-        b (when (some? sel) (.get kept sel))]
-    (if (some? b)
-      b
-      (let [b (empty? (selected type sel))]
-        (when (< (.size kept) 1000) (.putIfAbsent kept sel b))
-        b))))
+  (if (select/by-source? sel)
+    (empty? (selected type sel))
+    (let [^java.util.concurrent.ConcurrentHashMap kept (:recognitum.record/nothing type)
+          b (when (some? sel) (.get kept sel))]
+      (if (some? b)
+        b
+        (let [b (empty? (selected type sel))]
+          (when (< (.size kept) 1000) (.putIfAbsent kept sel b))
+          b)))))
 
 (defn refused-for?
   "Whether a seal by `sel` of a value of the unsealed `type` is refused for its selection: `sel`

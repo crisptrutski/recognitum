@@ -127,6 +127,11 @@ that read no source:
 ;; => #{::ingredient ::grams}
 ```
 
+`rec/fetching` takes the source's var or the function that the var holds, and selects a check
+whether its body reads `on-shelf` or `#'on-shelf`. It looks at what the var holds when the
+selection is used, so it still selects the check after `on-shelf` is defined again. The function
+that the var held before then selects nothing.
+
 ## Answering in a source's place
 
 Two ways give a check another answer than the source's:

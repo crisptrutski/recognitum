@@ -322,7 +322,8 @@
 (def pure "Selects every check that reads no source." select/pure)
 
 (defn fetching
-  "Selects the checks that read `source`."
+  "Selects the checks that read `source`: a var that their bodies name, or what such a var holds
+  when the selection is used."
   [source]
   (select/fetching source))
 
