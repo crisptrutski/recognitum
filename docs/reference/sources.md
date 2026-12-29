@@ -134,8 +134,8 @@ selection that holds a function selects the check while the var holds that funct
 body reads `on-shelf` and the var held it when the check was defined.
 
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
-not selected by `rec/fetching`, so a recheck by that source does not run it. Select it by its id
-or with `rec/every`.
+not selected by `rec/fetching`, so a recheck by that source leaves it out unless a selected check
+waits on it. Select it by its id or with `rec/every`.
 
 ## Answering in a source's place
 
