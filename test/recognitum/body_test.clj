@@ -632,3 +632,17 @@
 (deftest when-extant-and-defconcern-indent-as-when-does
   (is (= 1 (:style/indent (meta #'rec/when-extant))))
   (is (= 1 (:style/indent (meta #'rec/defconcern)))))
+
+(defrecord Account [id])
+
+(deftest a-record-literal-in-a-body-is-the-record
+  ;; read from a string, since the reader of layers-test takes no record literal
+  (binding [*ns* (the-ns 'recognitum.body-test)]
+    (eval (read-string "(rec/defproven Owned [owner]
+                          rec/checks
+                          (owner [] (= owner #recognitum.body_test.Account{:id 1}))
+                          (nested [] (record? (:in {:in #recognitum.body_test.Account{:id 1}}))))")))
+  (let [owned (ns-resolve 'recognitum.body-test '->Owned)]
+    (is (rec/sealed? (owned (->Account 1))))
+    (is (= #{::owner} (set (keys (:failed (err #(owned {:id 1}))))))
+        "a map with the record's entries is not the record")))

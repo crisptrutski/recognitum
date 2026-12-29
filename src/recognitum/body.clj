@@ -413,6 +413,8 @@
     (symbol? form)    (walk-sym ctx form)
     (seq? form)       (if (empty? form) form (walk-seq ctx form))
     (map-entry? form) (vec (walk-all ctx form))
+    ;; a record literal is a constant to the compiler, whatever it holds
+    (record? form)    (list 'quote form)
     (vector? form)    (with-meta (walk-all ctx form) (meta form))
     (map? form)       (with-meta (into {} (map (fn [[k v]] [(walk ctx k) (walk ctx v)])) form) (meta form))
     (set? form)       (with-meta (set (walk-all ctx form)) (meta form))
