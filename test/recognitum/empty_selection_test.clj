@@ -411,3 +411,44 @@
     (testing "a function whose class is not of a defn"
       (let [src (->FnSource)]
         (is (= (shown src) (refusal src)))))))
+
+;;; A source that is defined again while a call that selects by it runs.
+
+(defn door [ks] (zipmap ks (repeat true)))
+
+(rec/defproven-in Visit [who]
+  rec/checks
+  (may-visit [] (rec/fetch door who)))
+
+(rec/defproven Pass [who]
+  rec/checks
+  (may-pass [] (rec/fetch door who)))
+
+(defn- defined-again-during
+  "What `(f)` returns, where `door` holds `held` as it starts, and holds its own function again
+  once the call has asked whether its selection selects nothing, or asks which fields are missing."
+  [held f]
+  (let [own door
+        restore #(alter-var-root #'door (constantly own))
+        nothing? recognitum.record.selection/nothing?
+        asked recognitum.record.selection/asked]
+    (with-redefs [door held
+                  recognitum.record.selection/nothing? (fn [t s] (let [r (nothing? t s)] (restore) r))
+                  recognitum.record.selection/asked (fn [t s] (restore) (asked t s))]
+      (f))))
+
+(deftest a-call-by-source-selects-once-though-the-source-is-defined-again-meanwhile-test
+  (let [other (fn [ks] (zipmap ks (repeat true)))
+        sel (rec/fetching other)
+        during #(defined-again-during other %)]
+    (testing "a value that passed nothing is not proven"
+      (is (false? (during #(rec/proves? (->Visit 1) sel)))))
+    (testing "a seal runs the check that it selected"
+      (doseq [seal [#(rec/seal (->Visit 1) sel) #(first (rec/seal-all [(->Visit 1)] sel))]]
+        (is (= #{::may-visit} (rec/proven-checks (during seal))))))
+    (testing "a run reports the missing field of the check that it selected"
+      (doseq [run [#(rec/check (rec/draft Pass) sel)
+                   #(rec/recheck (rec/draft Pass) sel)
+                   #(first (rec/check-all [(rec/draft Pass)] sel))
+                   #(rec/probe Pass {} sel)]]
+        (is (= #{::who} (:missing (during run))))))))

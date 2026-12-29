@@ -91,6 +91,23 @@
   (or (= source declared)
       (and (var? declared) (= source @declared))))
 
+(defn- fetching-ids
+  "The ids of the checks of `type` that read `source`, as [[fetching]] selects them now."
+  [type source]
+  (set (for [c (:checks type) :when (some #(source? source %) (:sources c))] (:id c))))
+
+(defn settled
+  "`sel` with each [[fetching]] in it held to the checks that it selects in `type` now, so that
+  what it selects there no longer changes when a var does. A call that reads its selection more
+  than once settles it first. `sel` itself where it holds no [[fetching]]."
+  [type sel]
+  (if-not (by-source? sel)
+    sel
+    (case (::op sel)
+      :fetching (if (::ids sel) sel (assoc sel ::ids (fetching-ids type (:source sel))))
+      :except   (assoc sel :s (settled type (:s sel)) :xs (mapv #(settled type %) (:xs sel)))
+      :union    (assoc sel :xs (mapv #(settled type %) (:xs sel))))))
+
 (defn select
   "The ids of the checks of `type` that `sel` selects, without the checks that they wait on
   ([[closure]] adds those). A selection may select nothing in `type`. Throws ex-info whose
@@ -121,7 +138,7 @@
         :every    ids
         :shape    (set (keep #(when (:shape-of %) (:id %)) checks))
         :pure     (set (for [c checks :when (not (:fetches? c))] (:id c)))
-        :fetching (set (for [c checks :when (some #(source? (:source sel) %) (:sources c))] (:id c)))
+        :fetching (or (::ids sel) (fetching-ids type (:source sel)))
         :reading  (set (for [c checks :when (contains? (:reads c) (:key sel))] (:id c)))
         :except   (set/difference (select type (:s sel)) (set (mapcat #(select type %) (:xs sel))))
         :union    (set (mapcat #(select type %) (:xs sel)))

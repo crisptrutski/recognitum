@@ -151,19 +151,22 @@
         ;; declare; a value of a displaced definition), `:nothing` where `sel` selects nothing
         ;; in its type, else false. A value of an unsealed type holds no undeclared key.
         by-every (= select/every sel)
+        ;; `sel` as each unsealed type settles it, once for the whole level
+        by-type (java.util.IdentityHashMap.)
+        sel-in (fn [t] (or (.get by-type t)
+                           (let [s (select/settled t sel)] (.put by-type t s) s)))
         refused (mapv (fn [d] (let [t (type-of d)
                                     declared? (when t (declared?* t))]
                                 (cond (draft? d) (not (and declared? (all-declared? declared? (.-data ^Draft d))))
                                       (not declared?) true
-                                      (and (not by-every) (nothing? t sel)) :nothing
+                                      (and (not by-every) (nothing? t (sel-in t))) :nothing
                                       :else false)))
                       ds)
         every-plan [select/every nil]
-        value-plan [sel :seal]
         answers (run-batch (if (some identity refused)
                              (vec (keep-indexed (fn [i d] (when-not (refused i) d)) ds))
                              ds)
-                           (fn [t] (if (unsealed? t) value-plan every-plan)))]
+                           (fn [t] (if (unsealed? t) [(sel-in t) :seal] every-plan)))]
     (loop [i 0, j 0, out (transient [])]
       (if (== i (count ds))
         (persistent! out)
@@ -175,7 +178,9 @@
                                               :else [nil (ex-data (displaced-value (:name (type-of d)) d))])))
             (let [a (answers j)]
               (recur (inc i) (inc j)
-                     (conj! out (if (true? a) (seal-or-refusal d sel) [nil (ex-data (check-failed (type-of d) a))]))))))))))
+                     (conj! out (if (true? a)
+                                  (seal-or-refusal d (if (draft? d) sel (sel-in (type-of d))))
+                                  [nil (ex-data (check-failed (type-of d) a))]))))))))))
 
 (defn- seal-all*
   "Seals every draft that a walk of `shape` reaches, as [[seal-all]] states; enters and seals
