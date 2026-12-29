@@ -654,3 +654,30 @@
       (is (identical? bag (get-in e [:drafts 1 ::h/getaway])))
       (is (rec/draft? (.-held bag)))
       (is (= 1 (count @house/calls))))))
+
+(rec/defproven Lone [a]
+  rec/checks
+  (a-listed [] (rec/fetch files a)))
+
+(deftest a-pass-found-before-a-failure-is-not-written-over-a-draft-that-passes-nothing-else
+  (doseq [run [#(rec/check % ::a-listed)
+               #(first (rec/check-all [%] ::a-listed))
+               rec/seal]
+          failing [#(rec/recheck % ::a-listed)
+                   #(first (rec/check-all [%] ::a-listed))
+                   #(err (fn [] (rec/seal %)))]]
+    (reset! on-file #{0 7})
+    (let [d (assoc (rec/draft Lone) ::a 7)
+          entered (java.util.concurrent.CountDownLatch. 1)
+          release (java.util.concurrent.CountDownLatch. 1)]
+      (reset! hold (fn []
+                     (reset! hold nil)
+                     (.countDown entered)
+                     (.await release 10 java.util.concurrent.TimeUnit/SECONDS)))
+      (let [running (future (run d))]
+        (is (.await entered 10 java.util.concurrent.TimeUnit/SECONDS) "the run has its yes from the source")
+        (reset! on-file #{})
+        (is (= #{::a-listed} (set (keys (:failed (failing d))))) "another run fails meanwhile")
+        (.countDown release)
+        (is (some? (deref running 10000 nil)))
+        (is (= #{} (rec/proven-checks d)) "the later failure stays")))))
