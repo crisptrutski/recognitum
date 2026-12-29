@@ -702,3 +702,15 @@
     (is (every? #(rec/sealed? (matched %)) [(->Account 1) (->Anyone)]))
     (doseq [m [{:id 1} {}]]
       (is (= #{::owner} (set (keys (:failed (err #(matched m))))))))))
+
+(deftest a-recur-that-a-record-literal-holds-is-data
+  (binding [*ns* (the-ns 'recognitum.body-test)]
+    (eval (read-string "(rec/defproven Looped [n]
+                          rec/checks
+                          (same [] (loop [i 0]
+                                     (if (zero? i)
+                                       (= n #recognitum.body_test.Account{:id (recur 1)})
+                                       (rec/fetch on-file i)))))")))
+  (let [looped (ns-resolve 'recognitum.body-test '->Looped)]
+    (is (rec/sealed? (looped (->Account '(recur 1)))))
+    (is (= #{::same} (set (keys (:failed (err #(looped 1)))))))))
