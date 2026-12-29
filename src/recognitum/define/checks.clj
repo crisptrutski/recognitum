@@ -119,7 +119,7 @@
   clause with `:override` replaces the check of a bound bundle that its qualified name names: it
   keeps that check's id, adds that check's concerns to its own, and takes its binding's
   `:when-extant` field."
-  [{:keys [fctx fsyms own-names bound gate-of tname key-of compile-body]}
+  [{:keys [fctx fsyms optional own-names bound gate-of tname key-of compile-body]}
    {:keys [name waits body override? concerns line doc]}]
   (let [cctx (assoc fctx :line line :fetch? true)
         target (cond
@@ -143,7 +143,7 @@
      ;; the field whether or not its body does
      :reads (cond-> (set (map key-of reads))
               gate (conj gate)
-              (and shape-of (not (contains? (:required fctx) name))) (conj shape-of))
+              (optional name) (conj shape-of))
      :sources sources :fetches? fetches?
      :run (compile-body (sourced-reads form))}))
 
@@ -193,7 +193,7 @@
         bound (set (map :sym bindings))
         own (mapv #(parse-clause ctx %) (mapcat :clauses own-secs))
         _ (refuse-duplicates! ctx "clauses" (map :name own))
-        own-checks (mapv #(own-check {:fctx fctx :fsyms fsyms :tname tname :key-of key-of
+        own-checks (mapv #(own-check {:fctx fctx :fsyms fsyms :optional optional :tname tname :key-of key-of
                                       :own-names (set (filter simple-symbol? (map :name own)))
                                       :bound bound :gate-of (into {} (map (juxt :sym :gate)) bindings)
                                       :compile-body compile-body}

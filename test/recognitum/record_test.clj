@@ -790,6 +790,21 @@
         (is (= refused (failed #(rec/seal (assoc draft ::discount 10)))))))
     (is (= #{::discount} (rec/checks-of (rec/reading ::discount) Discounted)))))
 
+(def ^:private asked-of (atom []))
+
+(defn- may-discount [ks] (swap! asked-of conj ks) (zipmap ks ks))
+
+(rec/defproven Vouched [member? ^:optional discount]
+  rec/checks
+  (member? [] (boolean? member?))
+  (discount [] (rec/fetch may-discount member?)))
+
+(deftest a-write-that-adds-an-optional-field-asks-the-source-of-its-shape-check
+  (let [order (map->Vouched {::member? false})]
+    (reset! asked-of [])
+    (is (= #{::discount} (set (keys (:failed (err #(assoc order ::discount 10)))))))
+    (is (= [[false]] @asked-of))))
+
 (rec/defproven-in Coupon [member? ^:optional discount]
   rec/checks
   (member? [] (boolean? member?))
