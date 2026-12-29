@@ -407,15 +407,24 @@
                 (same (apply list (walk-all ctx form))))
             (walk ctx x)))))))
 
+(defn- walk-record
+  "The form of the record literal `r`, a constant to the compiler. Refuses one that holds the name
+  of a field or a local, which would stand for the symbol and not for its value."
+  [ctx r]
+  (when-let [s (some #(when (and (symbol? %) (or (local? ctx %) (field? ctx %))) %) (tree-seq coll? seq r))]
+    (fail! ctx (str s " is used in a record literal, which is a constant and would hold the symbol " s
+                    ", not its value. Call the record's constructor instead: " (pr-str r))))
+  ;; Quoted, so that what reads the walk's output leaves the record whole: it cannot be rebuilt from
+  ;; `empty`. The compiler makes a plain map of an empty record that is quoted.
+  (if (seq r) (list 'quote r) (list 'new (class r))))
+
 (defn- walk [ctx form]
   (some->> (meta form) (refuse-reserved-in! ctx))
   (cond
     (symbol? form)    (walk-sym ctx form)
     (seq? form)       (if (empty? form) form (walk-seq ctx form))
     (map-entry? form) (vec (walk-all ctx form))
-    ;; a record literal is a constant to the compiler, whatever it holds. Quoted, so that what reads
-    ;; the walk's output leaves it whole too: a record cannot be rebuilt from `empty`
-    (record? form)    (list 'quote form)
+    (record? form)    (walk-record ctx form)
     (vector? form)    (with-meta (walk-all ctx form) (meta form))
     (map? form)       (with-meta (into {} (map (fn [[k v]] [(walk ctx k) (walk ctx v)])) form) (meta form))
     (set? form)       (with-meta (set (walk-all ctx form)) (meta form))

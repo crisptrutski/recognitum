@@ -656,3 +656,29 @@
   (let [claimed (ns-resolve 'recognitum.body-test '->Claimed)]
     (is (rec/sealed? (claimed (->Account 1))))
     (is (= #{::owns} (set (keys (:failed (err #(claimed {:id 1})))))))))
+
+(defrecord Anyone [])
+
+(deftest a-literal-of-a-record-with-no-fields-is-the-record
+  (binding [*ns* (the-ns 'recognitum.body-test)]
+    (eval '(rec/defchecks open-to [is-anyone] rec/checks (open [] is-anyone)))
+    (eval (read-string "(rec/defproven Public [owner]
+                          open-to
+                          (is-anyone [] (= owner #recognitum.body_test.Anyone{}))
+                          rec/checks
+                          (owner [] (= owner #recognitum.body_test.Anyone{})))")))
+  (let [public (ns-resolve 'recognitum.body-test '->Public)]
+    (is (rec/sealed? (public (->Anyone))))
+    (is (= #{::owner} (set (keys (:failed (err #(public {})))))))))
+
+(deftest a-record-literal-that-holds-a-field-or-a-local-is-refused
+  (let [literal #(read-string (str "#recognitum.body_test.Account{:id " % "}"))
+        refused (fn [type-name body]
+                  (:message (ex-data (refusal-of (list 'rec/defproven type-name '[n] 'rec/checks (list 'same [] body))))))
+        said (fn [s record]
+               (str s " is used in a record literal, which is a constant and would hold the symbol " s
+                    ", not its value. Call the record's constructor instead: " (pr-str record)))]
+    (is (= (said "n" (literal "n")) (refused 'HoldsField (list '= 'n (literal "n")))))
+    (is (= (said "n" (literal "[n]")) (refused 'HoldsNested (list '= 'n (literal "[n]")))))
+    (is (= (said "l" (literal "l")) (refused 'HoldsLocal (list 'let '[l n] (list '= 'l (literal "l"))))))
+    (is (nil? (refused 'HoldsSymbol (list '= 'n (literal "other")))) "another symbol is data")))
