@@ -789,3 +789,15 @@
         (is (true? (rec/check draft rec/every)))
         (is (= refused (failed #(rec/seal (assoc draft ::discount 10)))))))
     (is (= #{::discount} (rec/checks-of (rec/reading ::discount) Discounted)))))
+
+(rec/defproven-in Coupon [member? ^:optional discount]
+  rec/checks
+  (member? [] (boolean? member?))
+  (discount [] (true? member?)))
+
+(deftest a-value-of-an-unsealed-type-forgets-the-shape-check-of-an-optional-field-it-gains
+  (let [coupon (rec/seal (map->Coupon {::member? false}) rec/every)
+        discounted (assoc coupon ::discount 10)]
+    (is (rec/proves? coupon rec/every))
+    (is (not (rec/proves? discounted rec/every)))
+    (is (= #{::discount} (set (keys (:failed (err #(rec/seal discounted rec/every)))))))))
