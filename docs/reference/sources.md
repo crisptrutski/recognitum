@@ -145,8 +145,8 @@ The var must be the one that the body names, or one that it leads to:
   `app/on-shelf`, which held it when the check was defined.
 
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
-not selected by `rec/fetching`, so a recheck by that source leaves it out unless a selected check
-waits on it. Select it by its id or with `rec/every`.
+not selected by `rec/fetching`, so a recheck by that source can return `true` without running it.
+Select it by its id or with `rec/every`.
 
 ## Answering in a source's place
 
