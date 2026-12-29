@@ -269,9 +269,25 @@
          (run1 {:k {:after #{} :body '(= 1 (&fetch same-src (&field :k)))}} [{:k 1} {:k (int 1)} {:k 1N} {:k (biginteger 1)}])))
   (is (= [[1]] @calls)))
 
-(deftest a-key-that-is-not-equal-to-itself-is-answered
+(deftest a-key-that-is-not-equal-to-itself-is-asked-for-once
   (doseq [ks [[##NaN] (vector-of :double ##NaN)]]
     (reset! calls [])
     (is (= [{:failed {} :blocked #{}}]
            (run1 {:ks {:after #{} :body '(= 1 (count (&fetch-each same-src (&field :ks))))}} [{:ks ks}])))
     (is (= 1 (count @calls)))))
+
+(defrecord Allows [id] clojure.lang.IFn (invoke [_ ks] (swap! calls conj ks) (zipmap ks (repeat true))))
+(defrecord Refuses [id] clojure.lang.IFn (invoke [_ ks] (swap! calls conj ks) (zipmap ks (repeat false))))
+
+(def allows (->Allows 1))
+(def also-allows (->Allows 1))
+(def refuses (->Refuses 1))
+
+(deftest records-of-two-types-with-equal-fields-are-two-sources
+  (reset! calls [])
+  (is (= [{:failed {:refused false} :blocked #{}}]
+         (run1 {:allowed {:after #{} :body '(&fetch allows (&field :k))}
+                :again   {:after #{} :body '(&fetch also-allows (&field :k))}
+                :refused {:after #{} :body '(&fetch refuses (&field :k))}}
+               [{:k 1}])))
+  (is (= [[1] [1]] @calls) "sources that are equal share one call"))

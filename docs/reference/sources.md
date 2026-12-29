@@ -48,7 +48,7 @@ in its wait vector: it runs only after they have passed. Within one run that doe
 
 - A source is asked for a key at most once, and each call of it passes distinct keys. Two
   checks, or two values, that read one key of one source share the answer. Keys are compared
-  as a Clojure map compares them, so records of two types are two keys, even where their fields
+  as a Clojure hash map compares them, so records of two types are two keys, even where their fields
   are equal.
 - A source is asked for exactly the keys of the reads that running checks reach. A read in a
   branch that is not taken asks nothing, and neither does a read in a check that does not run.

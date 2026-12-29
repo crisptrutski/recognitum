@@ -119,8 +119,8 @@
            (or (= k k') (and (number? k) (.equals ^Object k k')))))))
 
 (defn- key-of
-  "What `answers` holds for the key `k`: two keys get `.equals` objects where a Clojure map takes
-  them for one key. The common kinds of key need no Key, since `.equals` agrees with `=` among
+  "What `answers` holds for the key `k`: two keys get `.equals` objects where a Clojure hash map
+  takes them for one key. The common kinds of key need no Key, since `.equals` agrees with `=` among
   them and each is `=` to no key of another kind. An integer that fits a long stands as that Long."
   [k]
   (cond
@@ -128,6 +128,13 @@
         (instance? java.util.UUID k)) k
     (and (integer? k) (<= Long/MIN_VALUE k Long/MAX_VALUE)) (Long/valueOf (long k))
     :else (Key. k (hash k))))
+
+(defn- source-key
+  "What a run holds for the source `f`: two sources get `.equals` objects where a Clojure hash map
+  takes them for one key. A function or a var needs no Key, and a collection, such as a record
+  that can be called, does."
+  [f]
+  (if (instance? clojure.lang.IPersistentCollection f) (Key. f (hash f)) f))
 
 (deftype Source [src ^HashMap answers ^ArrayList wave])
 
@@ -263,7 +270,9 @@
             ready (ArrayDeque.)
             parked (ArrayList.)]
         (letfn [(source-of [f]
-                  (or (.get caches f) (let [s (Source. f (HashMap.) (ArrayList. 4))] (.put caches f s) s)))
+                  (let [k (source-key f)]
+                    (or (.get caches k)
+                        (let [s (Source. f (HashMap.) (ArrayList. 4))] (.put caches k s) s))))
                 (resume [^Park p a]
                   (Var/resetThreadBindingFrame (.-frame p))
                   (let [r (step (.-k p) a)]

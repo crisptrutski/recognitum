@@ -823,3 +823,19 @@
     (is (vector? answers))
     (is (true? (get answers 0)))
     (is (map? (get answers 1)))))
+
+(defrecord Allowing [id] clojure.lang.IFn (invoke [_ ks] (zipmap ks (repeat true))))
+(defrecord Refusing [id] clojure.lang.IFn (invoke [_ ks] (zipmap ks (repeat false))))
+
+(defn- owners [ks] (zipmap ks (repeat true)))
+(defn- editors [ks] (zipmap ks (repeat true)))
+
+(rec/defproven Shared [a]
+  rec/checks
+  (owned [] (rec/fetch owners a))
+  (edited [] (rec/fetch editors a)))
+
+(deftest overrides-of-two-record-types-with-equal-fields-answer-apart-test
+  (is (= #{::edited}
+         (set (keys (:failed (rec/probe Shared {::a 1} rec/every
+                                        {owners (->Allowing 1) editors (->Refusing 1)})))))))

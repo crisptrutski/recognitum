@@ -34,8 +34,8 @@
   (invoke [_ ks] (f ks))
   (applyTo [_ args] (apply f args))
   Object
-  (equals [_ o] (and (instance? Overridden o) (java.util.Objects/equals f (.-f ^Overridden o))))
-  (hashCode [_] (java.util.Objects/hashCode f))
+  (equals [_ o] (and (instance? Overridden o) (= f (.-f ^Overridden o))))
+  (hashCode [_] (hash f))
   (toString [_] (str src)))
 
 (def ^:private none (Object.))
