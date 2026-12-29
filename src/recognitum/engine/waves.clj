@@ -118,23 +118,27 @@
            ;; NaN is not `=` to itself, and a primitive vector boxes it anew at each read
            (or (= k k') (and (number? k) (.equals ^Object k k')))))))
 
+(defn- in-key [x] (Key. x (hash x)))
+
+;; The common kinds of key need no Key: `.equals` agrees with `=` among them, and each is `=` to no
+;; key of another kind. An integer is `=` to others of its value, whatever their classes, so one
+;; that fits a long stands as that Long.
 (defn- key-of
   "What `answers` holds for the key `k`: two keys get `.equals` objects where a Clojure hash map
-  takes them for one key. The common kinds of key need no Key, since `.equals` agrees with `=` among
-  them and each is `=` to no key of another kind. An integer that fits a long stands as that Long."
+  takes them for one key."
   [k]
   (cond
     (or (instance? Long k) (instance? String k) (instance? clojure.lang.Keyword k)
         (instance? java.util.UUID k)) k
     (and (integer? k) (<= Long/MIN_VALUE k Long/MAX_VALUE)) (Long/valueOf (long k))
-    :else (Key. k (hash k))))
+    :else (in-key k)))
 
+;; A function or a var needs no Key. A collection, such as a record that can be called, does.
 (defn- source-key
   "What a run holds for the source `f`: two sources get `.equals` objects where a Clojure hash map
-  takes them for one key. A function or a var needs no Key, and a collection, such as a record
-  that can be called, does."
+  takes them for one key."
   [f]
-  (if (instance? clojure.lang.IPersistentCollection f) (Key. f (hash f)) f))
+  (if (instance? clojure.lang.IPersistentCollection f) (in-key f) f))
 
 (deftype Source [src ^HashMap answers ^ArrayList wave])
 
@@ -150,20 +154,20 @@
         (if (instance? Throwable a) (fail a) a))
       (let [ks (.-ks p)
             n (count ks)]
-        (if-not (loop [i 0] (or (== i n) (and (.containsKey answers (key-of (nth ks i))) (recur (inc i)))))
-          none
-          ;; the keys are distinct, so they make a map as they stand
-          (let [kvs (object-array (* 2 n))]
-            (loop [i 0, failed nil]
-              (if (< i n)
-                (let [x (nth ks i)
-                      a (.get answers (key-of x))]
-                  (aset kvs (* 2 i) x)
-                  (aset kvs (inc (* 2 i)) a)
-                  (recur (inc i) (or failed (when (instance? Throwable a) a))))
-                (cond failed   (fail failed)
-                      (<= n 8) (clojure.lang.PersistentArrayMap. kvs)
-                      :else    (clojure.lang.PersistentHashMap/create kvs))))))))))
+        ;; the keys are distinct, so they make a map as they stand
+        (let [kvs (object-array (* 2 n))]
+          (loop [i 0, failed nil]
+            (if (< i n)
+              (let [x (nth ks i)
+                    a (.getOrDefault answers (key-of x) none)]
+                (if (identical? a none)
+                  none
+                  (do (aset kvs (* 2 i) x)
+                      (aset kvs (inc (* 2 i)) a)
+                      (recur (inc i) (or failed (when (instance? Throwable a) a))))))
+              (cond failed   (fail failed)
+                    (<= n 8) (clojure.lang.PersistentArrayMap. kvs)
+                    :else    (clojure.lang.PersistentHashMap/create kvs)))))))))
 
 (def ^:private pending
   "What a source's answers hold for a key from when a wave adds it to the source's call until

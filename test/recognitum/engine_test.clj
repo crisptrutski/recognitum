@@ -4,7 +4,7 @@
   `clojure.walk/macroexpand-all`, as the record layer expands them before the engine sees it,
   and reads a field as the record layer writes the read, `(&field k)`."
   (:require
-   [clojure.test :refer [deftest is]]
+   [clojure.test :refer [deftest is testing]]
    [clojure.walk :as walk]
    [recognitum.engine :as e]
    [recognitum.engine.runner :as runner]
@@ -245,7 +245,7 @@
 (defrecord User [id])
 (defrecord Group [id])
 
-(defn user-src [ks] (swap! calls conj ks) (into {} (map (fn [k] [k (instance? User k)])) ks))
+(defn user-src [ks] (swap! calls conj ks) (zipmap ks (map #(instance? User %) ks)))
 
 (deftest records-of-two-types-with-equal-fields-are-two-keys
   (let [user (->User 1)
@@ -266,15 +266,29 @@
 (deftest numbers-that-are-equal-are-one-key
   (reset! calls [])
   (is (= (repeat 4 {:failed {} :blocked #{}})
-         (run1 {:k {:after #{} :body '(= 1 (&fetch same-src (&field :k)))}} [{:k 1} {:k (int 1)} {:k 1N} {:k (biginteger 1)}])))
-  (is (= [[1]] @calls)))
+         (run1 {:k {:after #{} :body '(= 1 (&fetch same-src (&field :k)))}}
+               [{:k 1} {:k (int 1)} {:k 1N} {:k (biginteger 1)}])))
+  (is (= [[1]] @calls))
+  (testing "past the range of a long"
+    (let [big 100000000000000000000N]
+      (reset! calls [])
+      (is (= (repeat 2 {:failed {} :blocked #{}})
+             (run1 {:k {:after #{} :body '(= 100000000000000000000N (&fetch same-src (&field :k)))}}
+                   [{:k big} {:k (biginteger big)}])))
+      (is (= [[big]] @calls)))))
 
 (deftest a-key-that-is-not-equal-to-itself-is-asked-for-once
   (doseq [ks [[##NaN] (vector-of :double ##NaN)]]
     (reset! calls [])
     (is (= [{:failed {} :blocked #{}}]
            (run1 {:ks {:after #{} :body '(= 1 (count (&fetch-each same-src (&field :ks))))}} [{:ks ks}])))
-    (is (= 1 (count @calls)))))
+    (is (= 1 (count @calls))))
+  (testing "by the single reads of two values, each with a NaN of its own"
+    (reset! calls [])
+    (is (= (repeat 2 {:failed {} :blocked #{}})
+           (run1 {:k {:after #{} :body '(do (&fetch same-src (&field :k)) true)}}
+                 [{:k (Double. Double/NaN)} {:k (Double. Double/NaN)}])))
+    (is (= [1] (map count @calls)))))
 
 (defrecord Allows [id] clojure.lang.IFn (invoke [_ ks] (swap! calls conj ks) (zipmap ks (repeat true))))
 (defrecord Refuses [id] clojure.lang.IFn (invoke [_ ks] (swap! calls conj ks) (zipmap ks (repeat false))))
