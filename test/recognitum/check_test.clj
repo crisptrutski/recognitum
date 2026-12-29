@@ -345,7 +345,8 @@
       (doseq [source [allowed #'allowed]]
         (is (= ids (failed (rec/recheck by-name (rec/fetching source)))))
         (is (= #{::may-var} (failed (rec/recheck by-var (rec/fetching source))))))
-      (is (= #{} (rec/checks-of (rec/fetching before) ByName)) "no check reads the function it held before"))))
+      (testing "by a selection kept from before"
+        (is (= ids (failed (rec/recheck by-name (rec/fetching before)))))))))
 
 (rec/defproven-in Entry [id]
   rec/checks
@@ -353,11 +354,12 @@
 
 (deftest a-seal-by-source-follows-the-source-s-var
   (let [other (fn [ks] (zipmap ks (repeat true)))
-        sel (rec/fetching other)]
-    (is (rec/selects-nothing? sel Entry))
+        sel (rec/fetching other)
+        nested [(rec/union sel) (rec/except sel rec/pure)]]
+    (is (every? #(rec/selects-nothing? % Entry) (cons sel nested)))
     (is (= :recognitum/selects-nothing
            (try (rec/seal (->Entry 1) sel) nil (catch clojure.lang.ExceptionInfo e (:error (ex-data e))))))
     (with-redefs [allowed other]
-      (is (not (rec/selects-nothing? sel Entry)))
+      (is (not-any? #(rec/selects-nothing? % Entry) (cons sel nested)))
       (is (rec/proves? (rec/seal (->Entry 1) sel) sel)))
     (is (rec/selects-nothing? sel Entry))))

@@ -459,13 +459,15 @@
   (when (and (seq? x) (contains? '#{&field &extant? &fetch &fetch-each} (first x)))
     [(first x) (second x)]))
 
-(defn- global-source
-  "The form of a source that means the same wherever the type is: a constant as it stands, and
-  the var of a symbol that resolves to one or of a `(var x)` form. Nil for any other source."
+(defn- global-sources
+  "The forms by which a type records the source form `src`, each of which means the same wherever
+  the type is: a constant as it stands; of a symbol that resolves to a var, the var and the symbol,
+  whose value is what the var holds when the type is defined; a `(var x)` form as it stands. None
+  for any other source."
   [ctx src]
-  (cond (or (keyword? src) (string? src) (number? src)) src
-        (and (symbol? src) (var? (resolve-in ctx src))) (list 'var src)
-        (and (seq? src) (= 'var (first src))) src))
+  (cond (or (keyword? src) (string? src) (number? src)) [src]
+        (and (symbol? src) (var? (resolve-in ctx src))) [(list 'var src) src]
+        (and (seq? src) (= 'var (first src))) [src]))
 
 (defn analyze
   "Reads `body`, a check body or input clause. `ctx` holds:
@@ -485,7 +487,8 @@
     symbol, and each read written as a read form: `(&field key)`, `(&extant? key)`,
     `(&fetch src k)` or `(&fetch-each src ks)`;
   - `:reads`, the field symbols that the body reads or tests for presence;
-  - `:sources`, the distinct sources that name a var, as `(var x)` forms, or are a constant;
+  - `:sources`, the distinct forms by which a type records the sources that name a var or are a
+    constant, as [[global-sources]] returns them;
   - `:fetches?`, whether the body reads any source.
 
   Throws the refusal of the definition on a refused body, among them a body that writes
@@ -507,7 +510,7 @@
         sources (for [[h src] reads :when (#{'&fetch '&fetch-each} h)] src)]
     {:form out
      :reads (set (for [[h k] reads :when (#{'&field '&extant?} h)] (by-key k)))
-     :sources (vec (distinct (keep #(global-source c %) sources)))
+     :sources (vec (distinct (mapcat #(global-sources c %) sources)))
      :fetches? (boolean (seq sources))}))
 
 ;;; ------------------------------------------------------------------ input clauses

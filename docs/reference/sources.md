@@ -127,10 +127,16 @@ that read no source:
 ;; => #{::ingredient ::grams}
 ```
 
-`rec/fetching` takes the source's var or the function that the var holds, and selects a check
-whether its body reads `on-shelf` or `#'on-shelf`. It looks at what the var holds when the
-selection is used, so it still selects the check after `on-shelf` is defined again. The function
-that the var held before then selects nothing.
+`rec/fetching` takes the source's var or a function that the var holds, and selects a check
+whether its body reads `on-shelf` or `#'on-shelf`. Where the body reads `on-shelf`, the function
+that the var held when the type was defined selects the check too, so a selection that was kept
+from then still selects it after `on-shelf` is defined again. A selection that is kept, as in a
+context, does best to name the var, which selects the check however often the source is defined
+again.
+
+A body that reads its source by a local or by another expression, such as `(:shelf sources)`,
+names no var. `rec/fetching` does not select its check, and a recheck by that source does not run
+it. `rec/every` does, and so does the check's id.
 
 ## Answering in a source's place
 

@@ -793,7 +793,8 @@
   - `:name`, a qualified symbol, which also names the type's class;
   - `:fields`, each `{:key :sym :optional?}`;
   - `:checks`, each `{:id :waits :run}` and optionally `:concerns`, `:doc`, `:reads` (the keys it
-    reads), `:sources` (the sources it reads, each a var or a constant, for the selection
+    reads), `:sources` (the sources it reads, each a var, a constant, or what a var held at the
+    definition, for the selection
     [[recognitum.select/fetching]]), `:fetches?`, `:shape-of` (the key of the field it is the
     shape check of) and `:gate` (a key: where it is absent, the check passes without running).
     `:run` is a compiled check of the engine. A check waits on the checks in its `:waits` and
