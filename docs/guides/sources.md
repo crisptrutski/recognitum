@@ -185,7 +185,9 @@ that acts on the refund decides what to do with the report.
 
 `(rec/fetching allowed)` selects the checks that read `allowed`, whatever their ids. It can miss a
 check that reads `allowed` through a map or a local. If it misses every check, the recheck runs
-nothing and returns `true`. An id that the type does not have throws instead.
+nothing and returns `true`. The id of one of the type's own checks, such as `::may-refund`, cannot
+miss that way: once the type has no such check, the recheck throws. The id of a concern or of a
+bundle's check can still select nothing.
 
 [reference/memory.md](../reference/memory.md) states what a value and a draft remember, and
 [guarantee.md](../guarantee.md) states this limit of the proof.
