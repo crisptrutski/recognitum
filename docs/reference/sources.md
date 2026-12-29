@@ -183,7 +183,7 @@ the var `#'on-shelf`. A function is equal only to itself, so:
 `rec/fetching` does not tell the two apart. A probe by `(rec/fetching on-shelf)` also runs a
 check that reads `#'on-shelf`, and an override under the function leaves that read to the
 source. To keep a probe from the source whichever way a body reads it, give the override under
-both: `{on-shelf f, #'on-shelf f}`.
+the function and under each var that a body reads it through: `{on-shelf f, #'on-shelf f}`.
 
 An override that no read finds is ignored: the probe neither calls it nor refuses it. So one
 map of overrides may serve several types, each of which reads only some of its sources.
