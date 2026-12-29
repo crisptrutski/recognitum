@@ -681,4 +681,24 @@
     (is (= (said "n" (literal "n")) (refused 'HoldsField (list '= 'n (literal "n")))))
     (is (= (said "n" (literal "[n]")) (refused 'HoldsNested (list '= 'n (literal "[n]")))))
     (is (= (said "l" (literal "l")) (refused 'HoldsLocal (list 'let '[l n] (list '= 'l (literal "l"))))))
+    (is (= (said "outer" (literal "outer"))
+           (:message (ex-data (refusal-of (list 'let '[outer 1]
+                                                (list 'rec/defproven 'HoldsOuter '[n] 'rec/checks
+                                                      (list 'same [] (list '= 'n (literal "outer")))))))))
+        "a local of the code around the definition")
     (is (nil? (refused 'HoldsSymbol (list '= 'n (literal "other")))) "another symbol is data")))
+
+(deftest a-record-literal-keeps-its-metadata-and-is-a-case-constant
+  (binding [*ns* (the-ns 'recognitum.body-test)]
+    (eval (read-string "(rec/defproven Matched [owner]
+                          rec/checks
+                          (marked [] (every? (comp :marked meta)
+                                             [^:marked #recognitum.body_test.Account{:id 1}
+                                              ^:marked #recognitum.body_test.Anyone{}]))
+                          (owner [] (case owner
+                                      (#recognitum.body_test.Account{:id 1} #recognitum.body_test.Anyone{}) true
+                                      false)))")))
+  (let [matched (ns-resolve 'recognitum.body-test '->Matched)]
+    (is (every? #(rec/sealed? (matched %)) [(->Account 1) (->Anyone)]))
+    (doseq [m [{:id 1} {}]]
+      (is (= #{::owner} (set (keys (:failed (err #(matched m))))))))))
