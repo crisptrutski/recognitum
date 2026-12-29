@@ -130,9 +130,9 @@
 (defn- seal-level
   "Seals each of `ds`, drafts and values, as [[seal]] would: a draft against every check, and
   a value of an unsealed type against `sel`, which `(sel-in type)` gives settled in its type.
-  The checks of every element run together, in
-  one run of the engine. Returns `[sealed nil]`, or `[nil ex-data]` of a refusal, for each
-  element, in order. These are refused before any check runs:
+  The checks of every element run together, in one run of the engine. Returns `[sealed nil]`, or
+  `[nil ex-data]` of a refusal, for each element, in order. These are refused before any check
+  runs:
 
   - a value of a displaced definition, of a sealed type or an unsealed one, with
     `:recognitum/displaced`;

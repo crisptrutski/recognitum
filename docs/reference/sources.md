@@ -133,6 +133,10 @@ body reads `on-shelf` or `#'on-shelf`. To keep a selection, as in a context, nam
 selection that holds a function selects the check while the var holds that function, or where the
 body reads `on-shelf` and the var held it when the check was defined.
 
+The var must be the one that the body names. Where `app/on-shelf` is defined as
+`(def on-shelf impl/on-shelf)` and a body reads `app/on-shelf`, `(rec/fetching #'app/on-shelf)`
+selects the check and `(rec/fetching #'impl/on-shelf)` does not.
+
 A check that reads its source by a local or another expression, such as `(:shelf sources)`, is
 not selected by `rec/fetching`, so a recheck by that source leaves it out unless a selected check
 waits on it. Select it by its id or with `rec/every`.
@@ -175,6 +179,11 @@ the var `#'on-shelf`. A function is equal only to itself, so:
   var does not answer a read of the function;
 - once the var holds a new function, as after `on-shelf` is defined again, an override under
   the function it held before answers no read.
+
+`rec/fetching` does not tell the two apart. A probe by `(rec/fetching on-shelf)` also runs a
+check that reads `#'on-shelf`, and an override under the function leaves that read to the
+source. To keep a probe from the source whichever way a body reads it, give the override under
+both: `{on-shelf f, #'on-shelf f}`.
 
 An override that no read finds is ignored: the probe neither calls it nor refuses it. So one
 map of overrides may serve several types, each of which reads only some of its sources.

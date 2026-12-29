@@ -86,7 +86,7 @@
 (defn- held
   "What each var among the sources of the checks of `type` holds now, by var."
   [type]
-  (into {} (comp (mapcat :sources) (filter var?) (map (juxt identity deref))) (:checks type)))
+  (into {} (comp (mapcat :sources) (filter var?) (distinct) (map (juxt identity deref))) (:checks type)))
 
 (defn- fetching-ids
   "The ids of the checks of `type` that read `source`: those with a source equal to it, or with a
