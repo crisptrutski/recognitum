@@ -43,7 +43,8 @@ Three points follow from the table:
 
 - **A field and its shape check share one keyword.** The check named after a field is the
   field's shape check, so `::name` is both the key of the field `name` and the id of its shape
-  check.
+  check. In a type whose name is marked [`^:plain-keys`](defproven.md#plain-keys), the field's key
+  is `:name`, and `::name` is only the id.
 - **The class's package is the namespace's name as Java writes it**, with each `-` as `_`. The
   tag, the keys and the ids keep the namespace's own spelling.
 - **The type's name, as error data gives it under `:type`, is the symbol
@@ -196,7 +197,7 @@ class or of the type, `f` is the name of a field, and `v` is the record or the v
 |---|---|---|
 | What the definition makes | A class, imported into the namespace, and the vars `->T` and `map->T`. | The same, and a tag for printing. |
 | The class's own constructor, `(T. ...)` | Makes a record. | Throws `SecurityException`. |
-| A field's key | The unqualified keyword `:f`. | The keyword `:the.namespace/f`, which the defining namespace writes as `::f`. |
+| A field's key | The unqualified keyword `:f`. | The keyword `:the.namespace/f`, which the defining namespace writes as `::f`; or `:f`, where the type's name is marked [`^:plain-keys`](defproven.md#plain-keys). |
 | `->T` | Takes every field in order, however many there are. | The same, and it runs every check. An optional field that it is given `nil` for is present and holds `nil`. |
 | `map->T` of a map that lacks a field | Gives the field `nil`. | Throws for a required field. Leaves an optional field absent. |
 | `map->T` of a map that holds a key that is not the key of a field | Keeps the key. | Throws. |
