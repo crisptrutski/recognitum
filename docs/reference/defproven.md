@@ -131,42 +131,24 @@ The fields are a vector of one or more plain symbols, each written once.
 
 ### Plain keys
 
-Mark the type's name `^:plain-keys` to give every field a key with no namespace. The values of
-the type are then read and written with plain keywords, and `map->T` takes a map of them:
+Mark the type's name `^:plain-keys` to give every field a key with no namespace. The ids of the
+checks keep theirs, so `:grams` names the field and `::grams` names its shape check:
 
 ```clojure
-(rec/defproven ^:plain-keys Roll [grams ^:optional topping]
+(rec/defproven ^:plain-keys Roll [grams]
   rec/checks
-  (grams   [] (pos-int? grams))
-  (topping [] (string? topping))
-  (light   [] "a roll weighs at most 100 g" (<= grams 100)))
+  (grams [] (pos-int? grams))
+  (light [] "a roll weighs at most 100 g" (<= grams 100)))
 
-(def roll (map->Roll {:grams 80 :topping "poppy"}))
-
-(let [{:keys [grams topping]} roll] [grams topping])
-;; => [80 "poppy"]
-(rec/sealed? (assoc roll :grams 90))
-;; => true
+(let [{:keys [grams]} (map->Roll {:grams 80})] grams)
+;; => 80
 (map->Roll {::grams 80})
-;; ExceptionInfo: bakery.loaf/Roll has no field :bakery.loaf/grams. Its fields: :grams :topping
-```
-
-The flag changes the fields' keys and nothing else. The id of a check, a field's shape check
-included, is still a keyword in the defining namespace. So the key `:grams` names the field, as in
-`rec/reading` and in the failure data `{:absent :grams}`, and `::grams` names its shape check:
-
-```clojure
-(rec/checks-of rec/every Roll)
-;; => #{::grams ::topping ::light}
+;; ExceptionInfo: bakery.loaf/Roll has no field :bakery.loaf/grams. Its fields: :grams
 (rec/checks-of (rec/reading :grams) Roll)
 ;; => #{::grams ::light}
-(keys (:failed (rec/probe Roll {:grams 0} rec/every)))
-;; => (::grams)
 ```
 
-Two types with plain keys may have equal keys, so a value of one can equal a value of the other,
-and an entry copied from one to the other is not refused for its key. The checks of the type that
-receives it run as for any write.
+Two types with plain keys may have equal keys, so a value of one can equal a value of the other.
 
 ## Sections
 
