@@ -158,7 +158,8 @@
 
 (defn defproven
   "The expansion of `(rec/defproven T [fields] sections... method-sections...)`, given the
-  macro's `&env` as `env` and the sections as `forms`. `opts` holds:
+  macro's `&env` as `env` and the sections as `forms`. Where the metadata of `tname` holds a true
+  `:plain-keys`, the fields' keys have no namespace. `opts` holds:
 
   - `:compile-body`, `:read-macros` and `:checks-marker`, as
     [[recognitum.define.bundles/defchecks]] takes them;
@@ -178,7 +179,8 @@
              :read-macros read-macros}
         _ (check-name-and-fields! ctx tname fields unsealed)
         fsyms (set fields)
-        key-of (if (:plain-keys (meta tname)) #(keyword (str %)) id-of)
+        ;; `key-of` gives a field's key; the id of a check, a field's shape check included, is always `id-of`.
+        key-of (if (:plain-keys (meta tname)) keyword id-of)
         optional (set (filter #(:optional (meta %)) fields))
         field-map (into {} (for [f fields] [f (key-of f)]))
         fctx (assoc ctx :fields field-map :required (set/difference fsyms optional))
@@ -261,7 +263,8 @@
   (when (simple-symbol? tname)
     (let [id (id-of tname)]
       (when-let [[t what] (first (for [[tn ty] (sort-by (comp str key) (types/current-types))
-                                       :let [what (cond (some #(= id (keyword (namespace tn) (str (:sym %)))) (:fields ty)) "field"
+                                       :let [what (cond (and (= (namespace id) (namespace tn))
+                                                             (some #(= tname (:sym %)) (:fields ty))) "field"
                                                         (contains? (:ids ty) id) "check")]
                                        :when what]
                                    [tn what]))]
