@@ -201,7 +201,7 @@ class or of the type, `f` is the name of a field, and `v` is the record or the v
 | `->T` | Takes every field in order, however many there are. | The same, and it runs every check. An optional field that it is given `nil` for is present and holds `nil`. |
 | `map->T` of a map that lacks a field | Gives the field `nil`. | Throws for a required field. Leaves an optional field absent. |
 | `map->T` of a map that holds a key that is not the key of a field | Keeps the key. | Throws. |
-| Keyword lookup, `get`, destructuring, `keys`, `vals`, `seq`, `count`, `contains?`, `reduce-kv` | Read the record as a map, with the fields in the order of the definition. | The same. Destructuring names the qualified keys: `{::keys [f]}`. |
+| Keyword lookup, `get`, destructuring, `keys`, `vals`, `seq`, `count`, `contains?`, `reduce-kv` | Read the record as a map, with the fields in the order of the definition. | The same. Destructuring names the qualified keys, `{::keys [f]}`, or under `^:plain-keys` the plain ones, `{:keys [f]}`. |
 | A call of the record or the value as a function, `(v k)` | Throws: a record is not a function. | Returns what `(get v k)` returns. |
 | A read of a field by Java interop, `(.f v)` | Returns the field. | Throws: the class has no such field. |
 | `assoc` of a field | Returns a record. | Runs the checks that read the field. Returns a value of the type, or throws. |
@@ -215,7 +215,7 @@ class or of the type, `f` is the name of a field, and `v` is the record or the v
 | `hash` | Differs from the hash of a plain map of the entries. | Equals that map's hash. |
 | `record?` | True. | False. |
 | `map?`, and `(instance? T v)` | True. | True. |
-| How it prints | `#the.namespace.T{:f 1}` | `#the.namespace/T #:the.namespace{:f 1}` |
+| How it prints | `#the.namespace.T{:f 1}` | `#the.namespace/T #:the.namespace{:f 1}`, or `#the.namespace/T {:f 1}` under `^:plain-keys` |
 | `str` | The class's name and a hash code, unless the definition gives `toString`. | The printed form, unless the definition gives `toString`. |
 | Reading the printed text | The Clojure reader reads it with no setup, and `clojure.edn` does not read it. | Either reader reads it once the program gives the tag a reader, and the read runs every check: [printing-and-reading.md](printing-and-reading.md). |
 | Metadata | `with-meta` returns a record, and a write keeps the metadata. | `with-meta` returned a sealed value, and a write kept the metadata, where this was tried. [printing-and-reading.md](printing-and-reading.md) says what is not promised. |
