@@ -131,8 +131,8 @@ The fields are a vector of one or more plain symbols, each written once.
 
 ### Plain keys
 
-`^:plain-keys` on the type's name gives every field a key with no namespace. A value of the type
-then reads as a map with plain keyword keys does, and `map->T` takes such a map:
+Mark the type's name `^:plain-keys` to give every field a key with no namespace. The values of
+the type are then read and written with plain keywords, and `map->T` takes a map of them:
 
 ```clojure
 (rec/defproven ^:plain-keys Roll [grams ^:optional topping]

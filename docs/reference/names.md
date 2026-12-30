@@ -1,10 +1,10 @@
 # What a definition names
 
 Each defining macro makes names in the namespace where it is evaluated. Field keys, check ids
-and concern ids are keywords in that namespace, and the type's class is in the package that
-Java names after the namespace. This
-page lists the names, and how another namespace writes each one. It also compares what a
-definition makes with what `defrecord` makes.
+and concern ids are keywords in that namespace, except that the field keys of a type marked
+[`^:plain-keys`](defproven.md#plain-keys) have no namespace. The type's class is in the package
+that Java names after the namespace. This page lists the names, and how another namespace writes
+each one. It also compares what a definition makes with what `defrecord` makes.
 
 ```clojure
 (ns air-fleet.plane
@@ -33,7 +33,7 @@ definition makes with what `defrecord` makes.
 
 | Form | Names it makes, in `air-fleet.plane` |
 |---|---|
-| `(rec/defproven Plane [name hours] ...)`, and `rec/defproven-in` alike | The class `air_fleet.plane.Plane`, imported into the namespace as `Plane`. The vars `map->Plane` and `->Plane`. The tag `#air-fleet.plane/Plane`. For each field, a key, such as `:air-fleet.plane/name`. For each own check, an id, such as `:air-fleet.plane/named-in-full`. |
+| `(rec/defproven Plane [name hours] ...)`, and `rec/defproven-in` alike | The class `air_fleet.plane.Plane`, imported into the namespace as `Plane`. The vars `map->Plane` and `->Plane`. The tag `#air-fleet.plane/Plane`. For each field, a key, such as `:air-fleet.plane/name`, or `:name` under `^:plain-keys`. For each own check, an id, such as `:air-fleet.plane/named-in-full`. |
 | `(rec/defchecks airworthy [hours] ...)` | The var `airworthy`, which holds the bundle. For each check, a var and an id, such as `inspected` and `:air-fleet.plane/inspected`. |
 | `(rec/defcopy new-name bundle {...})` | The var `new-name`, and for each renamed check a var and an id, in the namespace of the copy. |
 | `(rec/defconcern safety "...")` | The var `safety`, which holds the concern, and the id `:air-fleet.plane/safety`. |
