@@ -36,6 +36,21 @@
   rec/checks
   (grams [] (pos-int? grams)))
 
+(rec/defproven ^:plain-keys Bagel [grams]
+  rec/checks
+  (grams [] (pos-int? grams)))
+
+(rec/defproven ^:plain-keys Pretzel [grams]
+  rec/checks
+  (grams [] (pos-int? grams)))
+
+(rec/defproven ^:plain-keys Sample [price]
+  priced
+  (price [] price)
+
+  rec/checks
+  (^:override recognitum.plain-keys-test/price-positive [] (<= 0 price)))
+
 (def ^:private bun (map->Bun {:kind "rye" :grams 80}))
 
 (defn- thrown
@@ -43,7 +58,15 @@
   [f]
   (try (f) nil (catch clojure.lang.ExceptionInfo e (ex-data e))))
 
-(defn- refusal [form]
+(defn- failed-and-blocked
+  "The ids of the checks that failed and of those that were blocked in what calling `f` throws."
+  [f]
+  (let [{:keys [failed blocked]} (thrown f)]
+    {:failed (set (keys failed)) :blocked (set blocked)}))
+
+(defn- refusal
+  "The `:message` of the refusal of `form`, evaluated in this namespace, or nil when it is accepted."
+  [form]
   (try (binding [*ns* (the-ns 'recognitum.plain-keys-test)] (eval form)) nil
        (catch clojure.lang.Compiler$CompilerException e (:message (ex-data (ex-cause e))))))
 
@@ -61,6 +84,11 @@
   (testing "a false flag leaves the keys in the namespace"
     (is (= {::grams 1} (map->Loaf {::grams 1})))))
 
+(deftest values-of-two-types-are-equal-where-their-entries-are
+  (is (= (->Bagel 80) (->Pretzel 80)))
+  (is (= (hash (->Bagel 80)) (hash (->Pretzel 80))))
+  (is (not= (->Bagel 80) (->Pretzel 81))))
+
 (deftest check-ids-stay-in-the-namespace
   (is (= #{::kind ::grams ::seeds ::light ::named-seeds ::price-positive} (rec/checks-of rec/every Bun)))
   (is (= #{::kind ::grams ::seeds} (rec/checks-of rec/shape Bun)))
@@ -70,18 +98,23 @@
 (deftest a-check-waits-on-the-shape-check-of-a-field-it-reads
   (testing "a wait that is written"
     (is (= {:failed #{::grams} :blocked #{::light}}
-           (update (select-keys (thrown #(assoc bun :grams "80")) [:failed :blocked]) :failed (comp set keys)))))
+           (failed-and-blocked #(assoc bun :grams "80")))))
   (testing "a wait that follows from the read"
     (is (= {:failed #{::seeds} :blocked #{::named-seeds}}
-           (update (select-keys (thrown #(assoc bun :seeds 1)) [:failed :blocked]) :failed (comp set keys))))))
+           (failed-and-blocked #(assoc bun :seeds 1))))))
 
 (deftest writes-run-the-checks-that-read-the-key
   (is (rec/sealed? (assoc bun :grams 90)))
-  (is (= #{::light} (set (keys (:failed (thrown #(assoc bun :grams 101)))))))
+  (is (= {:failed #{::light} :blocked #{}} (failed-and-blocked #(assoc bun :grams 101))))
   (is (= #{:grams} (:missing (thrown #(dissoc bun :grams)))))
   (testing "a bundle bound under :when-extant"
     (is (rec/sealed? (assoc bun :price 3)))
-    (is (= #{::price-positive} (set (keys (:failed (thrown #(assoc bun :price -3)))))))))
+    (is (= {:failed #{::price-positive} :blocked #{}} (failed-and-blocked #(assoc bun :price -3))))))
+
+(deftest an-override-keeps-the-id-of-the-bundle-check
+  (is (= #{::price-positive} (rec/checks-of (rec/reading :price) Sample)))
+  (is (rec/sealed? (->Sample 0)))
+  (is (= {:failed #{::price-positive} :blocked #{}} (failed-and-blocked #(->Sample -1)))))
 
 (deftest absent-fields-are-named-by-their-keys
   (is (= #{:grams :kind} (:missing (thrown #(map->Bun {})))))
@@ -89,7 +122,7 @@
 
 (deftest drafts-seal-and-remember
   (let [d (assoc (rec/draft bun) :grams 500)]
-    (is (= #{::light} (set (keys (:failed (thrown #(rec/seal d)))))))
+    (is (= {:failed #{::light} :blocked #{}} (failed-and-blocked #(rec/seal d))))
     (is (= bun (rec/seal (assoc d :grams 80))))
     (is (= [bun] (rec/seal-all [(assoc d :grams 80)]))))
   (testing "a value of a defproven-in type"
@@ -108,13 +141,15 @@
     (is (rec/sealed? back))
     (is (= bun back))))
 
-(deftest a-field-and-a-concern-do-not-share-a-name
-  (testing "a field with a plain key, whose type has no shape check for it"
-    (is (nil? (refusal '(rec/defproven ^:plain-keys Tin [width] rec/checks))))
-    (is (re-find #"width is the name of a field of" (str (refusal '(rec/defconcern width "How wide.")))))
-    (is (nil? (refusal '(rec/defconcern origin "Where it is from."))))
-    (is (re-find #"the field origin of Tray has the id of a concern"
-                 (str (refusal '(rec/defproven ^:plain-keys Tray [origin] rec/checks)))))))
+;; The types of the next two tests have no shape check, whose id would clash whatever the field's key.
+(deftest a-concern-named-after-a-field-is-refused
+  (is (nil? (refusal '(rec/defproven ^:plain-keys Tin [width] rec/checks))))
+  (is (re-find #"width is the name of a field of" (str (refusal '(rec/defconcern width "How wide."))))))
+
+(deftest a-field-named-after-a-concern-is-refused
+  (is (nil? (refusal '(rec/defconcern origin "Where it is from."))))
+  (is (re-find #"the field origin of Tray has the id of a concern"
+               (str (refusal '(rec/defproven ^:plain-keys Tray [origin] rec/checks))))))
 
 (deftest a-redefinition-may-change-the-keys
   (is (nil? (refusal '(rec/defproven Rack [slots] rec/checks (slots [] (pos-int? slots))))))
